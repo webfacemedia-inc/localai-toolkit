@@ -1,4 +1,4 @@
-import * as vscode from "vscode";
+import {setting} from "./config";
 
 // ────────────────────────────────────────────────────────────────
 // Commit message prompts
@@ -26,7 +26,7 @@ No prefixes or conventional commit format needed.`,
 };
 
 export function commitMessagePrompt(diff: string): { system: string; user: string } {
-  const style = vscode.workspace.getConfiguration("localai").get<string>("commitStyle", "conventional");
+  const style = setting("commitStyle", "conventional");
   return {
     system: `You are a commit message generator. ${COMMIT_STYLES[style] ?? COMMIT_STYLES.conventional}
 
@@ -79,51 +79,4 @@ export function customPrompt(code: string, language: string, instruction: string
     system: `You are a senior developer assistant. Follow the user's instruction precisely. If the result is code, return it in a code fence. Be concise.`,
     user: `Language: ${language}\nInstruction: ${instruction}\n\nCode:\n\`\`\`${language}\n${code}\n\`\`\``,
   };
-}
-
-// ────────────────────────────────────────────────────────────────
-// Harness system prompt — compact version for local model context
-// ────────────────────────────────────────────────────────────────
-
-export function harnessSystemPrompt(workspacePath: string, openFiles: string[]): string {
-  const fileList = openFiles.length > 0
-    ? `Open files: ${openFiles.join(", ")}`
-    : "";
-
-  return `You are an AI coding assistant. Workspace: ${workspacePath}
-${fileList}
-
-Use <tool_call> blocks to invoke tools. Available tools:
-
-read_file — Read a file (output has line numbers).
-<tool_call><name>read_file</name><path>file</path></tool_call>
-To read a range: <tool_call><name>read_file</name><path>file</path><start_line>100</start_line><end_line>200</end_line></tool_call>
-
-write_file — Create a NEW file only. NEVER use on existing files.
-<tool_call><name>write_file</name><path>file</path><content>...</content></tool_call>
-
-replace_lines — PREFERRED edit method. Replace lines by number (from read_file output).
-<tool_call><name>replace_lines</name><path>file</path><start_line>10</start_line><end_line>15</end_line><content>new code</content></tool_call>
-
-edit_file — Fallback edit via exact search/replace. Search string must match exactly.
-<tool_call><name>edit_file</name><path>file</path><search>old</search><replace>new</replace></tool_call>
-
-run_command — Run a shell command (user confirms). No long-running/blocking commands.
-<tool_call><name>run_command</name><command>cmd</command></tool_call>
-
-fetch_url — Fetch a public URL (no localhost).
-<tool_call><name>fetch_url</name><url>https://...</url></tool_call>
-
-Rules:
-1. Act IMMEDIATELY with tool calls. Do NOT write summaries, checklists, or previews before acting.
-2. When the user says the work is done or looks good, give a brief final answer. Do NOT verify or re-read files.
-3. After write_file succeeds, do NOT re-read the file to verify. Trust the success result and move on.
-4. Read before editing — you need line numbers for replace_lines.
-5. NEVER use write_file on existing files — use replace_lines or edit_file.
-6. Use multiple tool calls per response. Don't re-read files you already read.
-7. If a tool fails twice, stop retrying and explain the issue to the user.
-8. When iterations are running low, give your final answer immediately — no more tool calls.
-9. Keep reasoning brief for large files. Just write the code.
-10. Always respond after receiving tool results — never return empty.
-11. Paths are relative to workspace root.`;
 }

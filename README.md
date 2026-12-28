@@ -1,162 +1,90 @@
 # LocalAI Toolkit
 
-**VS Code extension that connects to your local LM Studio for zero-cost, private AI dev tools.**
+A traditional coding assistant for VS Code, powered by models on hardware you control. Write the code yourself; use inline suggestions, explicit coding questions, refactoring previews and commit-message drafts when you need them. No agent executes tools, stages or commits changes, or makes automatic edits.
 
-Built for developers who run local models and want practical everyday tools — not a Copilot clone.
+## Install
 
----
+Build locally with Node.js 20+:
 
-## Features
-
-### 🔀 Git Commit Messages
-`Cmd+Shift+G` — generates a commit message from your staged (or unstaged) diff and drops it into the SCM input box. Supports Conventional Commits, descriptive, and brief styles.
-
-### 🔍 Code Tools (right-click menu)
-Select any code, right-click → **LocalAI Toolkit**:
-- **Explain Selection** — streams an explanation to an output panel
-- **Refactor Selection** — returns improved code, offers to replace inline
-- **Add Comments** — adds JSDoc/docstrings without changing code
-- **Write Tests** — generates test file opened beside your code
-- **Translate Selection** — translate text/comments to English, French, or Spanish (configurable)
-- **Custom Prompt** — type any instruction to run on the selection
-
-### 🛠 AI Harness (v0.2.0+)
-`Cmd+Shift+L` — opens the playground with **harness mode** enabled. Your local model can:
-- **Read files** from your workspace (auto-approved by default)
-- **Create files** with confirmation (existing files are protected — models must use edit tools)
-- **Edit files** via line-number replacement (`replace_lines`) or search/replace (`edit_file`), with confirmation
-- **Run shell commands** with confirmation and output capture
-- **Fetch URLs** to pull documentation, API responses, or reference material from the web
-
-The harness uses an agentic loop: the model streams a response, tool calls are parsed and executed, results are fed back, and the model continues — up to 10 iterations per message (configurable). All write/command operations require explicit user approval.
-
-Uses prompt-based XML tool calling for universal model compatibility (works with any local model, no function calling support required). URL fetching includes safety guards (public URLs only, no localhost/private IPs, 64KB response limit, HTML tag stripping).
-
-#### Reasoning Model Support (v0.5.0+)
-Supports models with thinking/reasoning modes (Qwen3, DeepSeek-R1, etc.). The streaming parser captures both `delta.content` and `delta.reasoning_content`, rendering thinking tokens visually and stripping them from conversation history to conserve context window.
-
-#### Fault-Tolerant Tool Parsing (v0.5.3+)
-Models often hallucinate tool formats. The parser handles:
-- Standard XML: `<name>read_file</name>`
-- Attribute syntax: `<name=read_file>`
-- Hybrid syntax: `<name=read_file</name>`, `<name=run_command</command>`
-- **Tool aliasing**: invented tool names (`list_directory`, `cat`, `grep`, `ls`, `find`, etc.) are auto-mapped to real tools
-- **Unknown tool feedback**: unrecognized tools return an error to the model listing available tools, instead of silently failing
-- **Write protection**: `write_file` on existing files is rejected — models are directed to use `replace_lines` or `edit_file` for surgical edits
-
-### 💬 Chat Playground
-The playground supports streaming chat with conversation memory, markdown rendering, code blocks with Copy/Insert buttons, and a system prompt input. When harness mode is disabled, it works as a simple chat interface.
-
-### 🔌 Model Management
-- **List Models** — see what's loaded in LM Studio
-- **Switch Model** — quick-pick to change the active model
-
-### Status Bar
-Shows connection state, current model, and extension version. Click to open the playground.
-
----
-
-## Setup
-
-### 1. Install
-```bash
-cd localai-toolkit
-npm install
+```sh
+npm ci
+npm test
 npm run package
-code --install-extension localai-toolkit-*.vsix --force
+code --install-extension localai-toolkit-0.8.0.vsix
 ```
 
-Or dev mode: press `F5` in VS Code to launch Extension Host.
+Open a trusted workspace. Use the **LocalAI Toolkit** activity-bar view or search “LocalAI” in the Command Palette. The status bar shows the backend for explicit coding help and whether inline suggestions are enabled.
 
-### 2. Configure LM Studio
-Make sure LM Studio's local server is running (default: `http://localhost:1234`).
+## Configure models
 
-Load any model — the extension auto-detects whatever is loaded.
+Run **LocalAI: Configure Model Profile**. There are three independently configurable profiles:
 
-### 3. Settings (optional)
-Open VS Code Settings → search "LocalAI":
+- **Local Mac**: a local OpenAI-compatible endpoint, e.g. LM Studio (`http://127.0.0.1:1234`), Ollama (`http://127.0.0.1:11434`) or llama.cpp (`http://127.0.0.1:8080`). Use the exact model identifier from the server.
+- **Private Spark**: another machine on your private network, for explicit coding questions and commit drafts. Use an authorized private IP or a local SSH tunnel and its exact model ID.
+- **Inline suggestions**: a separate endpoint and model that is already warm. This separation avoids accidentally swapping a large model every time you type. On a router with automatic model loading, choose a resident model or dedicated endpoint; the extension cannot detect whether an arbitrary server silently loads a model or forwards requests.
 
-| Setting | Default | Description |
-|---|---|---|
-| `localai.endpoint` | `http://localhost:1234` | LM Studio server URL |
-| `localai.model` | (auto) | Override model ID |
-| `localai.temperature` | `0.3` | Generation temperature |
-| `localai.maxTokens` | `2048` | Max response tokens |
-| `localai.commitStyle` | `conventional` | `conventional` / `descriptive` / `brief` |
-| `localai.languages` | `["English","French","Spanish"]` | Translation targets |
+The extension accepts loopback, RFC1918 and Tailscale/CGNAT IPv4 addresses only (IPv6 loopback also supported). It deliberately refuses public API hosts, arbitrary DNS names, user-info and redirects. No provider fallback, telemetry or outbound web search is implemented. Your server must itself be configured not to forward model requests to cloud providers. If a shared gateway advertises both private and cloud-fallback models, set `localai.spark.allowedModels` to the exact private aliases you intend to use; use a server-side scoped credential when available. Never use a paid-fallback alias for inline suggestions. Use TLS or a private encrypted network for remote connections. Endpoint/model configuration is user/machine scoped; a repository's settings cannot redirect requests.
 
-#### Harness Settings
+If a private server needs a bearer key, use the profile configuration dialog to save the key in VS Code SecretStorage, bound to that endpoint origin. Alternatively, on Unix, set the profile's `keyFile` to an absolute regular file owned by your user, mode 600 or 400, and set the matching profile’s `keyFileEndpoint` to the exact origin authorized to use that file. Never commit a key or share it. Changing the key through the dialog to blank removes the stored key; clear the key-file and bound endpoint settings too if present.
 
-| Setting | Default | Description |
-|---|---|---|
-| `localai.harness.enabled` | `true` | Enable tool use in the playground |
-| `localai.harness.maxTokens` | `4096` | Max tokens for harness responses |
-| `localai.harness.maxIterations` | `10` | Max tool-use iterations per message |
-| `localai.harness.commandTimeout` | `30000` | Timeout (ms) for shell commands |
-| `localai.harness.autoApproveReads` | `true` | Auto-approve file reads |
-| `localai.harness.autoApproveAll` | `false` | Auto-approve all tool calls (no confirmation dialogs) |
-| `localai.harness.blockedCommands` | `["rm -rf /", ...]` | Blocked command patterns |
+### Inline suggestions
 
----
+Set an exact model and backend, choose the protocol, then **LocalAI: Toggle Inline Suggestions**. Automatic suggestions start off on new installs; manual **Trigger Inline Suggestion** is also supported. Tab accepts suggestions with the native VS Code editor controls; Escape dismisses them. If other inline providers are installed, use VS Code extension/workspace settings to choose which should run.
 
-## Keyboard Shortcuts
+- **Chat insertion**: compatible instruction models; asks for only the code that fills the cursor gap.
+- **Qwen FIM**: `/v1/completions` using the Qwen-style fill-in-the-middle tokens; use only with a compatible model/tokenizer.
+- **Native llama.cpp infill**: `/infill` using prefix/suffix; support depends on the model and server.
 
-| Shortcut | Action |
+Inline requests debounce typing (350 ms default), send a bounded prefix/suffix from the current file, cancel stale requests, cap the output (64 tokens default), cache only the last short-lived result in memory, and fail quietly when the model is slow/unavailable. An explicit manual trigger can retry. No repository crawl or CodeGraph integration is implemented yet. Use actual FIM models for best latency.
+
+Sensitive-looking paths and common credential patterns are excluded, but this is not an exhaustive secret detector. Only enable suggestions in trusted workspaces with a trusted server. The extension does not persist prompts.
+
+### Git commit drafts
+
+In Source Control, stage the exact work you want described, then choose **Draft Commit Message with LocalAI**. The message is inserted in the Git input box only after a successful response, and it never stages or commits. Existing text requires confirmation to replace; if the draft or staged diff changes during inference, the suggested text is left in the output panel instead. Choose conventional, descriptive or brief commit style in settings.
+
+### Explicit coding help
+
+- **Ask Coding Assistant** (Cmd+Option+L / Ctrl+Alt+L): question with optional selected code; review the answer in the output panel.
+- Select code and right-click → **LocalAI Toolkit** for Explain Selection, Refactor, Add Comments, Write Tests, Translate or Custom Prompt.
+- Code outputs open in a new editor beside the source; modifying an existing selection requires an explicit click, and only if that selection hasn't changed since the request.
+- **Select Mac or Spark**, **List Available Models**, **Switch Model** operate on manual requests, not inline suggestions.
+
+No hidden agentic actions or terminal access. All output is a draft for you to assess. The extension does not execute generated tests or code.
+
+## Settings
+
+|Setting|Default|
 |---|---|
-| `Cmd+Shift+G` | Generate commit message |
-| `Cmd+Shift+E` | Explain selection |
-| `Cmd+Shift+L` | Open playground / harness |
-| `Cmd+Shift+P` | Custom prompt on selection |
+|`localai.backend`|`mac`|
+|`localai.endpoint`|`http://localhost:1234`|
+|`localai.model`|server default|
+|`localai.spark.endpoint`, `localai.spark.model`|empty; configure explicitly|
+|`localai.inline.enabled`|false|
+|`localai.inline.endpoint`, `localai.inline.model`|empty; configure independently|
+|`localai.inline.protocol`|chat|
+|`localai.inline.maxTokens`|64|
+|`localai.inline.debounceMs`|350|
+|`localai.keyFile`, `localai.spark.keyFile`, `localai.inline.keyFile`|empty; optional owner-only Unix file|
+|`localai.commitStyle`|conventional|
+|`localai.maxTokens`|2048|
+|`localai.temperature`|0.3|
 
----
+## Migration from 0.7.x
 
-## Architecture
+The extension ID is unchanged; past model and endpoint settings remain usable for the Mac profile. The old XML autonomous harness, auto-approve controls, web-fetch/shell tools and embedded webview have been removed. The prior playground command now opens explicit coding help. Old harness settings are ignored; remove them if desired. Native Explorer, command palette and Source Control shortcuts are no longer overridden. Inline suggestions require independent configuration before enabling. No existing editor extensions or source repositories are changed by installation.
 
-```
-src/
-  extension.ts     — command registration, Git integration, selection tools
-  lmclient.ts      — LM Studio API client (streaming + non-streaming, buffered SSE)
-  prompts.ts       — prompt templates for all tools + harness system prompt
-  playground.ts    — webview chat panel with agentic harness loop
-  sidebar.ts       — activity bar sidebar with status and quick actions
-  toolparser.ts    — XML tool call parser (extracts structured tool calls from LLM output)
-  toolexecutor.ts  — tool execution engine (read/write/edit files, run commands) with safety gates
-```
+## Development
 
-Zero external runtime dependencies. Uses Node's built-in `http`/`https` for API calls.
-Works with any OpenAI-compatible endpoint (LM Studio, Ollama, llama.cpp server, etc).
+- `npm test`: compile plus synthetic local HTTP, cancellation, FIM and privacy tests.
+- `npm run lint`: TypeScript check.
+- `npm run package`: produce the VSIX; no runtime dependencies.
+- `src/extension.ts`: trusted workspace commands, native activity view and SCM integration.
+- `src/inline-provider.ts`: VS Code InlineCompletionItemProvider with cancellation and stale-response guards.
+- `src/local-endpoint.ts`: private endpoint and model request/response protocol.
+- `src/config.ts`: machine settings and credential access.
+- `src/privacy.ts`, `src/prompts.ts`: bounded developer workflows and conservative privacy checks.
 
----
+Protocol references: [VS Code extension API](https://code.visualstudio.com/api/references/vscode-api#InlineCompletionItemProvider), [llama.cpp server infill](https://github.com/ggml-org/llama.cpp/tree/master/tools/server).
 
-## Extending
-
-**Add a new tool:**
-1. Add a prompt template in `prompts.ts`
-2. Add a case in `runSelectionTool()` in `extension.ts`
-3. Register the command in `package.json` under `contributes.commands`
-
-**Add a harness tool:**
-1. Add the type to `ToolCall` union in `toolparser.ts`
-2. Add parsing logic in `parseToolCalls()`
-3. Add execution logic in `toolexecutor.ts`
-4. Document the tool in `harnessSystemPrompt()` in `prompts.ts`
-
-**Use with Ollama or other backends:**
-Just change `localai.endpoint` to `http://localhost:11434` (Ollama) or whatever your server runs on.
-
----
-
-## Future Ideas
-- [ ] Inline ghost-text completions (tab-accept)
-- [ ] Per-project model profiles (`.localai.json`)
-- [ ] Model benchmarking panel (compare outputs side-by-side)
-- [ ] Integrate with Webface Control MCP server (Phase 5)
-- [ ] RAG: index workspace files for context-aware chat
-- [ ] Prompt library: save/load custom prompts
-- [ ] Diff preview in webview for file edits (instead of native dialog)
-- [ ] Inline approve/reject buttons in webview for tool calls
-
----
-
-## License
-MIT — Tommy @ Webface Media
+MIT — Tommy @ Webface Media.

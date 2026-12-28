@@ -1,8 +1,8 @@
 {
   "name": "localai-toolkit",
   "displayName": "LocalAI Toolkit",
-  "description": "Local LM Studio-powered dev tools — commit messages, code explain, refactor, translate, agentic harness with tool use, and more.",
-  "version": "0.7.4",
+  "description": "Developer-controlled private AI coding assistance, inline suggestions and Git commit drafts for VS Code.",
+  "version": "0.8.0",
   "publisher": "webfacemedia",
   "author": "Tommy @ Webface Media",
   "license": "MIT",
@@ -13,7 +13,9 @@
     "Machine Learning",
     "Other"
   ],
-  "activationEvents": [],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
   "main": "./dist/extension.js",
   "contributes": {
     "viewsContainers": {
@@ -28,7 +30,6 @@
     "views": {
       "localai-sidebar": [
         {
-          "type": "webview",
           "id": "localai.sidebarView",
           "name": "LocalAI Toolkit"
         }
@@ -37,8 +38,8 @@
     "commands": [
       {
         "command": "localai.generateCommitMessage",
-        "title": "Generate Commit Message with LM",
-        "shortTitle": "LM Commit",
+        "title": "Draft Commit Message with LocalAI",
+        "shortTitle": "Draft Commit",
         "icon": "$(sparkle)",
         "category": "LocalAI"
       },
@@ -68,7 +69,7 @@
       },
       {
         "command": "localai.openPlayground",
-        "title": "LocalAI: Open Chat Playground",
+        "title": "LocalAI: Ask Coding Assistant",
         "icon": "$(comment-discussion)"
       },
       {
@@ -78,30 +79,25 @@
       {
         "command": "localai.switchModel",
         "title": "LocalAI: Switch Model"
+      },
+      {
+        "command": "localai.selectProfile",
+        "title": "LocalAI: Select Mac or Spark"
+      },
+      {
+        "command": "localai.configureProfile",
+        "title": "LocalAI: Configure Model Profile"
+      },
+      {
+        "command": "localai.toggleInline",
+        "title": "LocalAI: Toggle Inline Suggestions"
       }
     ],
     "keybindings": [
       {
-        "command": "localai.generateCommitMessage",
-        "key": "ctrl+shift+g",
-        "mac": "cmd+shift+g"
-      },
-      {
-        "command": "localai.explainSelection",
-        "key": "ctrl+shift+e",
-        "mac": "cmd+shift+e",
-        "when": "editorHasSelection"
-      },
-      {
         "command": "localai.openPlayground",
-        "key": "ctrl+shift+l",
-        "mac": "cmd+shift+l"
-      },
-      {
-        "command": "localai.customPrompt",
-        "key": "ctrl+shift+p",
-        "mac": "cmd+shift+p",
-        "when": "editorHasSelection"
+        "key": "ctrl+alt+l",
+        "mac": "cmd+alt+l"
       }
     ],
     "menus": {
@@ -144,32 +140,6 @@
           "group": "navigation",
           "when": "scmProvider == git"
         }
-      ],
-      "scm/inputBox": [
-        {
-          "command": "localai.generateCommitMessage",
-          "group": "navigation",
-          "when": "scmProvider == git"
-        }
-      ],
-      "scm/change/title": [
-        {
-          "command": "localai.generateCommitMessage",
-          "group": "inline",
-          "when": "scmProvider == git"
-        }
-      ],
-      "scm/resourceGroup/context": [
-        {
-          "command": "localai.generateCommitMessage",
-          "group": "inline",
-          "when": "scmProvider == git && scmResourceGroup == workingTree"
-        },
-        {
-          "command": "localai.generateCommitMessage",
-          "group": "inline",
-          "when": "scmProvider == git && scmResourceGroup == index"
-        }
       ]
     },
     "submenus": [
@@ -184,22 +154,26 @@
         "localai.endpoint": {
           "type": "string",
           "default": "http://localhost:1234",
-          "description": "Base URL of your LM Studio (or any OpenAI-compatible) server"
+          "description": "Private Mac OpenAI-compatible server URL (localhost or private IP).",
+          "scope": "machine"
         },
         "localai.model": {
           "type": "string",
           "default": "",
-          "description": "Model identifier to use. Leave blank to use whatever is loaded in LM Studio."
+          "description": "Exact Mac model ID; empty uses server default where supported.",
+          "scope": "machine"
         },
         "localai.temperature": {
           "type": "number",
           "default": 0.3,
-          "description": "Temperature for completions (0-2). Lower = more deterministic."
+          "description": "Temperature for completions (0-2). Lower = more deterministic.",
+          "scope": "machine"
         },
         "localai.maxTokens": {
           "type": "number",
           "default": 2048,
-          "description": "Max tokens for responses"
+          "description": "Max tokens for responses",
+          "scope": "machine"
         },
         "localai.commitStyle": {
           "type": "string",
@@ -210,11 +184,12 @@
             "brief"
           ],
           "enumDescriptions": [
-            "feat(scope): description — Conventional Commits format",
+            "feat(scope): description \u2014 Conventional Commits format",
             "Detailed multi-line description of all changes",
             "One-line summary, no prefix"
           ],
-          "description": "Commit message style"
+          "description": "Commit message style",
+          "scope": "machine"
         },
         "localai.languages": {
           "type": "array",
@@ -223,43 +198,120 @@
             "French",
             "Spanish"
           ],
-          "description": "Languages available for translation"
+          "description": "Languages available for translation",
+          "scope": "machine"
         },
-        "localai.harness.enabled": {
-          "type": "boolean",
-          "default": true,
-          "description": "Enable harness mode (tool use) in the playground"
+        "localai.backend": {
+          "type": "string",
+          "enum": [
+            "mac",
+            "spark"
+          ],
+          "default": "mac",
+          "description": "Endpoint for explicit coding help and commit drafts.",
+          "scope": "machine"
         },
-        "localai.harness.maxTokens": {
-          "type": "number",
-          "default": 32768,
-          "description": "Max tokens for harness responses (higher = larger single-file generation, uses more VRAM)"
+        "localai.spark.endpoint": {
+          "type": "string",
+          "default": "",
+          "description": "Private Spark OpenAI-compatible server URL. Never use a route with cloud fallback.",
+          "scope": "machine"
         },
-        "localai.harness.maxIterations": {
-          "type": "number",
-          "default": 25,
-          "description": "Maximum tool-use iterations per message"
+        "localai.spark.model": {
+          "type": "string",
+          "default": "",
+          "description": "Explicit Spark model for manual requests.",
+          "scope": "machine"
         },
-        "localai.harness.commandTimeout": {
-          "type": "number",
-          "default": 30000,
-          "description": "Timeout in ms for shell commands executed by the harness"
-        },
-        "localai.harness.autoApproveReads": {
-          "type": "boolean",
-          "default": true,
-          "description": "Auto-approve read_file tool calls without confirmation"
-        },
-        "localai.harness.autoApproveAll": {
+        "localai.inline.enabled": {
           "type": "boolean",
           "default": false,
-          "description": "Auto-approve ALL tool calls (writes, commands, fetches) without confirmation. Use with caution."
+          "description": "Enable automatic inline suggestions. Only use a warm, dedicated private model.",
+          "scope": "machine"
         },
-        "localai.harness.blockedCommands": {
+        "localai.inline.endpoint": {
+          "type": "string",
+          "default": "",
+          "description": "Independent endpoint for inline completion; use a warm local Mac or private Spark model.",
+          "scope": "machine"
+        },
+        "localai.inline.model": {
+          "type": "string",
+          "default": "",
+          "description": "Exact inline model ID. Never auto-select a model.",
+          "scope": "machine"
+        },
+        "localai.inline.protocol": {
+          "type": "string",
+          "enum": [
+            "chat",
+            "qwen-fim",
+            "llama-infill"
+          ],
+          "default": "chat",
+          "description": "Chat insertion is compatible with instruction models. FIM modes require matching tokenizer/server support.",
+          "scope": "machine"
+        },
+        "localai.inline.maxTokens": {
+          "type": "integer",
+          "minimum": 16,
+          "maximum": 128,
+          "default": 64,
+          "description": "Maximum generated inline tokens.",
+          "scope": "machine"
+        },
+        "localai.inline.debounceMs": {
+          "type": "integer",
+          "minimum": 200,
+          "maximum": 1000,
+          "default": 350,
+          "description": "Pause after typing before generating inline suggestions.",
+          "scope": "machine"
+        },
+        "localai.keyFile": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "Optional absolute owner-only Unix file containing the bearer key for this endpoint. Prefer VS Code SecretStorage. Never commit a key file or its contents."
+        },
+        "localai.spark.keyFile": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "Optional absolute owner-only Unix file containing the bearer key for this endpoint. Prefer VS Code SecretStorage. Never commit a key file or its contents."
+        },
+        "localai.inline.keyFile": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "Optional absolute owner-only Unix file containing the bearer key for this endpoint. Prefer VS Code SecretStorage. Never commit a key file or its contents."
+        },
+        "localai.keyFileEndpoint": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "Exact endpoint origin authorized to use the optional key file. Required whenever a key file is used."
+        },
+        "localai.spark.keyFileEndpoint": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "Exact endpoint origin authorized to use the optional key file. Required whenever a key file is used."
+        },
+        "localai.inline.keyFileEndpoint": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "Exact endpoint origin authorized to use the optional key file. Required whenever a key file is used."
+        },
+        "localai.spark.allowedModels": {
           "type": "array",
-          "items": { "type": "string" },
-          "default": ["rm -rf /", "sudo rm", "mkfs", "format", ":(){:|:&};:"],
-          "description": "Shell command patterns that are blocked from execution"
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "scope": "machine",
+          "description": "Optional exact model IDs permitted for Spark help/commit drafts. Set this when a shared gateway also lists cloud-fallback aliases."
         }
       }
     }
@@ -268,11 +320,24 @@
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
     "package": "npm run compile && npx @vscode/vsce package --no-dependencies",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "test": "npm run compile && node --test tests/*.test.cjs"
   },
   "devDependencies": {
     "@types/node": "^20",
     "@types/vscode": "^1.85.0",
     "typescript": "^5.3.0"
+  },
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    },
+    "virtualWorkspaces": {
+      "supported": false
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/webfacemedia-inc/localai-toolkit.git"
   }
 }

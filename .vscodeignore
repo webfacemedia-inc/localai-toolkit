@@ -4,3 +4,10 @@ tsconfig.json
 *.map
 .gitignore
 CLAUDE.md
+
+tests/
+*.vsix
+
+.claude/**
+.vscode/**
+**/*.map
