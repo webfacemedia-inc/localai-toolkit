@@ -3,7 +3,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import * as path from "node:path";
 import { askModel, jsonRequest, normalizeEndpoint } from "./local-endpoint";
-import { initializeSecrets, chatProfile, resolveRoute, storeKey, setting, update, inlineConfig, allowedSparkModel } from "./config";
+import { initializeSecrets, chatProfile, resolveRoute, storeKey, setting, update, inlineConfig, allowedNetworkModel } from "./config";
 import { sensitivePath, sensitiveContent, commitDraft } from "./privacy";
 import { InlineProvider } from "./inline-provider";
 import { commitMessagePrompt, explainPrompt, refactorPrompt, addCommentsPrompt, writeTestsPrompt, translatePrompt, customPrompt } from "./prompts";
@@ -38,7 +38,7 @@ async function generate(prompt: Prompt, title: string, maxTokens = setting("maxT
     if (token.isCancellationRequested) controller.abort();
     try {
       const route = await resolveRoute(chatProfile());
-      if (chatProfile() === "spark" && !route.model) throw Error("Choose the Spark model first.");
+      if (chatProfile() === "network" && !route.model) throw Error("Choose the network model first.");
       const text = await askModel(route, [{role:"system",content:prompt.system},{role:"user",content:prompt.user}], Math.max(16, Math.min(8192,maxTokens)), setting("temperature",0.3), controller.signal, 120_000);
       if (controller.signal.aborted || token.isCancellationRequested) return;
       if (!text) throw Error("No visible answer returned.");
@@ -51,25 +51,25 @@ async function generate(prompt: Prompt, title: string, maxTokens = setting("maxT
 }
 
 async function selectProfile() {
-  const pick = await vscode.window.showQuickPick([{label:"Local Mac",id:"mac"},{label:"Private Spark",id:"spark"}],{placeHolder:"Model for explicit coding help and commit drafts"});
+  const pick = await vscode.window.showQuickPick([{label:"Local Machine",id:"local"},{label:"Private Network",id:"network"}],{placeHolder:"Model for explicit coding help and commit drafts"});
   if (!pick) return;
   try {
-    const route = await resolveRoute(pick.id as "mac"|"spark");
-    if (!route.model && pick.id === "spark") throw Error("Configure a Spark model first.");
+    const route = await resolveRoute(pick.id as "local"|"network");
+    if (!route.model && pick.id === "network") throw Error("Configure a network model first.");
     await update("backend",pick.id);
   } catch(e) { void vscode.window.showWarningMessage(e instanceof Error ? e.message : "Route not configured"); }
 }
 
 async function configureProfile() {
-  const pick = await vscode.window.showQuickPick([{label:"Local Mac (coding help)",id:"mac"},{label:"Private Spark (coding help)",id:"spark"},{label:"Inline suggestions (independent warm endpoint)",id:"inline"}],{placeHolder:"Configure your model endpoint"});
+  const pick = await vscode.window.showQuickPick([{label:"Local Machine (coding help)",id:"local"},{label:"Private Network (coding help)",id:"network"},{label:"Inline suggestions (independent warm endpoint)",id:"inline"}],{placeHolder:"Configure your model endpoint"});
   if (!pick) return;
-  const profile = pick.id as "mac"|"spark"|"inline";
-  const endpointKey = profile === "mac" ? "endpoint" : `${profile}.endpoint`;
-  const modelKey = profile === "mac" ? "model" : `${profile}.model`;
-  const entered = await vscode.window.showInputBox({prompt:"Private endpoint URL. Use a warm local server for inline suggestions.",value:setting(endpointKey,profile === "mac" ? "http://127.0.0.1:1234" : ""),validateInput:value=>{try {normalizeEndpoint(value); return null;} catch {return "Enter localhost or a private IP address, optionally with /v1.";}}});
+  const profile = pick.id as "local"|"network"|"inline";
+  const endpointKey = profile === "local" ? "endpoint" : `${profile}.endpoint`;
+  const modelKey = profile === "local" ? "model" : `${profile}.model`;
+  const entered = await vscode.window.showInputBox({prompt:"Private endpoint URL. Use a warm local server for inline suggestions.",value:setting(endpointKey,profile === "local" ? "http://127.0.0.1:1234" : ""),validateInput:value=>{try {normalizeEndpoint(value); return null;} catch {return "Enter localhost or a private IP address, optionally with /v1.";}}});
   if (entered === undefined) return;
   const endpoint = normalizeEndpoint(entered);
-  const model = await vscode.window.showInputBox({prompt:profile==="mac" ? "Model ID (blank = server default)" : "Exact model ID; no automatic discovery/switching",value:setting(modelKey,""),validateInput:value=>profile!=="mac"&&!value.trim()?"Enter the exact model ID.":profile==="spark"&&!allowedSparkModel(value.trim())?"Model is outside your Spark allowlist.":null});
+  const model = await vscode.window.showInputBox({prompt:profile==="local" ? "Model ID (blank = server default)" : "Exact model ID; no automatic discovery/switching",value:setting(modelKey,""),validateInput:value=>profile!=="local"&&!value.trim()?"Enter the exact model ID.":profile==="network"&&!allowedNetworkModel(value.trim())?"Model is outside your network allowlist.":null});
   if (model === undefined) return;
   if (profile === "inline") {
     const mode = await vscode.window.showQuickPick([{label:"Chat insertion (compatible instruction models)",id:"chat"},{label:"Qwen-compatible FIM tokens (/v1/completions)",id:"qwen-fim"},{label:"Native llama.cpp infill (/infill)",id:"llama-infill"}],{placeHolder:"Use FIM only with a model/server that supports it."});
@@ -96,15 +96,15 @@ async function showModels(switchTo = false) {
     const profile = chatProfile();
     const route = await resolveRoute(profile);
     const response = await jsonRequest(route,"/v1/models",undefined,undefined,3000);
-    const ids:string[] = Array.isArray(response.data) ? response.data.map((m:any)=>m.id).filter((x:any)=>typeof x==="string"&&(profile!=="spark"||allowedSparkModel(x))) : [];
+    const ids:string[] = Array.isArray(response.data) ? response.data.map((m:any)=>m.id).filter((x:any)=>typeof x==="string"&&(profile!=="network"||allowedNetworkModel(x))) : [];
     if (!ids.length) {void vscode.window.showInformationMessage("No models listed by this private server.");return;}
     const pick = await vscode.window.showQuickPick(ids,{placeHolder:switchTo?"Choose a model for explicit requests":"Model inventory (may include unloaded models)"});
-    if (pick && switchTo) await update(profile==="mac"?"model":"spark.model",pick);
+    if (pick && switchTo) await update(profile==="local"?"model":"network.model",pick);
   } catch(e) {void vscode.window.showWarningMessage(e instanceof Error ? e.message : "Private server unavailable");}
 }
 
 async function updateStatus() {
-  status.text = `$(sparkle) LocalAI: ${chatProfile()==="mac"?"Mac":"Spark"} · Inline ${inlineConfig().enabled?"on":"off"}`;
+  status.text = `$(sparkle) LocalAI: ${chatProfile()==="local"?"Local":"Network"} · Inline ${inlineConfig().enabled?"on":"off"}`;
   status.tooltip = "Select coding-help backend; inline suggestions use a separately configured endpoint.";
   status.show();
 }
@@ -203,7 +203,7 @@ class ControlsProvider implements vscode.TreeDataProvider<{label:string;command:
   getChildren(){return [
     {label:"Ask coding assistant",command:"localai.openPlayground"},
     {label:"Draft staged commit message",command:"localai.generateCommitMessage"},
-    {label:"Select Mac or Spark",command:"localai.selectProfile"},
+    {label:"Select Local or Network",command:"localai.selectProfile"},
     {label:"Configure model profile",command:"localai.configureProfile"},
     {label:"Toggle inline suggestions",command:"localai.toggleInline"},
     {label:"List available models",command:"localai.listModels"},

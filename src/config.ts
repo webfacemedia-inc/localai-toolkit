@@ -10,20 +10,20 @@ const config = () => vscode.workspace.getConfiguration("localai");
 export function setting<T>(name: string, fallback: T): T {
   return config().inspect<T>(name)?.globalValue ?? config().inspect<T>(name)?.defaultValue ?? fallback;
 }
-export function chatProfile() { return setting<string>("backend", "mac") === "spark" ? "spark" : "mac"; }
-export function allowedSparkModel(model: string): boolean {
-  const allowed = setting<string[]>("spark.allowedModels", []);
+export function chatProfile() { return setting<string>("backend", "local") === "network" ? "network" : "local"; }
+export function allowedNetworkModel(model: string): boolean {
+  const allowed = setting<string[]>("network.allowedModels", []);
   return allowed.length === 0 || allowed.includes(model);
 }
-export async function resolveRoute(profile: "mac" | "spark" | "inline"): Promise<Route> {
-  const endpoint = normalizeEndpoint(profile === "mac" ? setting("endpoint", "http://127.0.0.1:1234") :
+export async function resolveRoute(profile: "local" | "network" | "inline"): Promise<Route> {
+  const endpoint = normalizeEndpoint(profile === "local" ? setting("endpoint", "http://127.0.0.1:1234") :
     setting(`${profile}.endpoint`, ""));
-  const model = profile === "mac" ? setting("model", "") : setting(`${profile}.model`, "");
-  if (profile === "spark" && !allowedSparkModel(model)) throw Error("This model is not in the configured private Spark allowlist.");
+  const model = profile === "local" ? setting("model", "") : setting(`${profile}.model`, "");
+  if (profile === "network" && !allowedNetworkModel(model)) throw Error("This model is not in the configured private network allowlist.");
   let key = await secrets.get(`localai.key:${endpoint}`);
-  const keyFile = setting<string>(profile === "mac" ? "keyFile" : `${profile}.keyFile`, "");
+  const keyFile = setting<string>(profile === "local" ? "keyFile" : `${profile}.keyFile`, "");
   if (!key && keyFile) {
-    const bound = setting<string>(profile === "mac" ? "keyFileEndpoint" : `${profile}.keyFileEndpoint`, "");
+    const bound = setting<string>(profile === "local" ? "keyFileEndpoint" : `${profile}.keyFileEndpoint`, "");
     if (!bound || normalizeEndpoint(bound) !== endpoint) throw Error("Private key file is not bound to this endpoint.");
     if (!path.isAbsolute(keyFile) || process.platform === "win32") throw Error("Use SecretStorage or an absolute, private Unix key file.");
     // Open without following symlinks and verify the opened descriptor, not a separate pathname.

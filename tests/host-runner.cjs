@@ -2,6 +2,8 @@ const vscode=require('vscode');
 const assert=require('node:assert/strict');
 const http=require('node:http');
 const path=require('node:path');
+const fs=require('node:fs/promises');
+const {resolveRoute}=require('../dist/config');
 const {InlineProvider}=require('../dist/inline-provider');
 exports.run=async()=>{
   const requests=[];
@@ -19,9 +21,23 @@ exports.run=async()=>{
   try{
     const ext=vscode.extensions.getExtension('webfacemedia.localai-toolkit');
     assert.ok(ext);await ext.activate();
-    await set('endpoint',endpoint);await set('model','fixture');await set('backend','mac');
+    await set('endpoint',endpoint);await set('model','fixture');await set('backend','local');
     await set('inline.endpoint',endpoint);await set('inline.model','fixture');await set('inline.protocol','qwen-fim');await set('inline.enabled',true);
     const root=vscode.workspace.workspaceFolders[0].uri.fsPath;
+    // Machine-local settings must ignore repository configuration.
+    assert.equal((await resolveRoute('local')).endpoint,endpoint);
+    const localKey=path.join(root,'synthetic-test.key');
+    await fs.writeFile(localKey,'fixture-private-key',{mode:0o600});
+    await set('keyFile',localKey); await set('keyFileEndpoint','http://127.0.0.1:1');
+    await assert.rejects(resolveRoute('local'),/not bound/);
+    await set('keyFileEndpoint',endpoint);
+    assert.equal((await resolveRoute('local')).key,'fixture-private-key');
+    await set('keyFile','');await set('keyFileEndpoint','');await fs.unlink(localKey);
+    await set('network.endpoint',endpoint);await set('network.model','not-allowed');
+    await set('network.allowedModels',['fixture']);
+    await assert.rejects(resolveRoute('network'),/allowlist/);
+    await set('network.model','fixture');
+    assert.equal((await resolveRoute('network')).model,'fixture');
     const document=await vscode.workspace.openTextDocument(vscode.Uri.file(path.join(root,'example.ts')));
     const editor=await vscode.window.showTextDocument(document);
     const pos=new vscode.Position(1,9);editor.selection=new vscode.Selection(pos,pos);
@@ -40,7 +56,7 @@ exports.run=async()=>{
     await vscode.commands.executeCommand('localai.generateCommitMessage');
     assert.equal(repo.inputBox.value,'fix: double synthetic value');
     assert.ok(requests.some(r=>r.path==='/v1/chat/completions'&&r.data.messages[1].content.includes('+  return')));
-    console.log('HOST PASS: actual VS Code editor document/inline completion and actual vscode.git SCM input draft');
+    console.log('HOST PASS: real editor inline completion, native SCM draft, machine trust and endpoint-bound credentials');
   } finally {
     server.closeAllConnections();await new Promise(r=>server.close(r));
   }

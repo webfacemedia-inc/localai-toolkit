@@ -17,13 +17,13 @@ Open a trusted workspace. Use the **LocalAI Toolkit** activity-bar view or searc
 
 ## Configure models
 
-Run **LocalAI: Configure Model Profile**. There are three independently configurable profiles:
+Run **LocalAI: Configure Model Profile** on macOS, Windows or Linux. There are three independently configurable profiles:
 
-- **Local Mac**: a local OpenAI-compatible endpoint, e.g. LM Studio (`http://127.0.0.1:1234`), Ollama (`http://127.0.0.1:11434`) or llama.cpp (`http://127.0.0.1:8080`). Use the exact model identifier from the server.
-- **Private Spark**: another machine on your private network, for explicit coding questions and commit drafts. Use an authorized private IP or a local SSH tunnel and its exact model ID.
+- **Local Machine**: a local OpenAI-compatible endpoint, e.g. LM Studio (`http://127.0.0.1:1234`), Ollama (`http://127.0.0.1:11434`) or llama.cpp (`http://127.0.0.1:8080`). Use the exact model identifier from the server.
+- **Private Network**: another machine on your private network (Linux GPU server, Windows workstation, Mac or DGX Spark), for explicit coding questions and commit drafts. Use an authorized private IP or a local SSH tunnel and its exact model ID.
 - **Inline suggestions**: a separate endpoint and model that is already warm. This separation avoids accidentally swapping a large model every time you type. On a router with automatic model loading, choose a resident model or dedicated endpoint; the extension cannot detect whether an arbitrary server silently loads a model or forwards requests.
 
-The extension accepts loopback, RFC1918 and Tailscale/CGNAT IPv4 addresses only (IPv6 loopback also supported). It deliberately refuses public API hosts, arbitrary DNS names, user-info and redirects. No provider fallback, telemetry or outbound web search is implemented. Your server must itself be configured not to forward model requests to cloud providers. If a shared gateway advertises both private and cloud-fallback models, set `localai.spark.allowedModels` to the exact private aliases you intend to use; use a server-side scoped credential when available. Never use a paid-fallback alias for inline suggestions. Use TLS or a private encrypted network for remote connections. Endpoint/model configuration is user/machine scoped; a repository's settings cannot redirect requests.
+The extension accepts loopback, RFC1918 and Tailscale/CGNAT IPv4 addresses only (IPv6 loopback also supported). It deliberately refuses public API hosts, arbitrary DNS names, user-info and redirects. No provider fallback, telemetry or outbound web search is implemented. Your server must itself be configured not to forward model requests to cloud providers. If a shared gateway advertises both private and cloud-fallback models, set `localai.network.allowedModels` to the exact private aliases you intend to use; use a server-side scoped credential when available. Never use a paid-fallback alias for inline suggestions. Use TLS or a private encrypted network for remote connections. Endpoint/model configuration is user/machine scoped; a repository's settings cannot redirect requests.
 
 If a private server needs a bearer key, use the profile configuration dialog to save the key in VS Code SecretStorage, bound to that endpoint origin. Alternatively, on Unix, set the profile's `keyFile` to an absolute regular file owned by your user, mode 600 or 400, and set the matching profile’s `keyFileEndpoint` to the exact origin authorized to use that file. Never commit a key or share it. Changing the key through the dialog to blank removes the stored key; clear the key-file and bound endpoint settings too if present.
 
@@ -48,7 +48,7 @@ In Source Control, stage the exact work you want described, then choose **Draft 
 - **Ask Coding Assistant** (Cmd+Option+L / Ctrl+Alt+L): question with optional selected code; review the answer in the output panel.
 - Select code and right-click → **LocalAI Toolkit** for Explain Selection, Refactor, Add Comments, Write Tests, Translate or Custom Prompt.
 - Code outputs open in a new editor beside the source; modifying an existing selection requires an explicit click, and only if that selection hasn't changed since the request.
-- **Select Mac or Spark**, **List Available Models**, **Switch Model** operate on manual requests, not inline suggestions.
+- **Select Local or Network**, **List Available Models**, **Switch Model** operate on manual requests, not inline suggestions.
 
 No hidden agentic actions or terminal access. All output is a draft for you to assess. The extension does not execute generated tests or code.
 
@@ -56,23 +56,23 @@ No hidden agentic actions or terminal access. All output is a draft for you to a
 
 |Setting|Default|
 |---|---|
-|`localai.backend`|`mac`|
+|`localai.backend`|`local`|
 |`localai.endpoint`|`http://localhost:1234`|
 |`localai.model`|server default|
-|`localai.spark.endpoint`, `localai.spark.model`|empty; configure explicitly|
+|`localai.network.endpoint`, `localai.network.model`|empty; configure explicitly|
 |`localai.inline.enabled`|false|
 |`localai.inline.endpoint`, `localai.inline.model`|empty; configure independently|
 |`localai.inline.protocol`|chat|
 |`localai.inline.maxTokens`|64|
 |`localai.inline.debounceMs`|350|
-|`localai.keyFile`, `localai.spark.keyFile`, `localai.inline.keyFile`|empty; optional owner-only Unix file|
+|`localai.keyFile`, `localai.network.keyFile`, `localai.inline.keyFile`|empty; optional owner-only Unix file|
 |`localai.commitStyle`|conventional|
 |`localai.maxTokens`|2048|
 |`localai.temperature`|0.3|
 
 ## Migration from 0.7.x
 
-The extension ID is unchanged; past model and endpoint settings remain usable for the Mac profile. The old XML autonomous harness, auto-approve controls, web-fetch/shell tools and embedded webview have been removed. The prior playground command now opens explicit coding help. Old harness settings are ignored; remove them if desired. Native Explorer, command palette and Source Control shortcuts are no longer overridden. Inline suggestions require independent configuration before enabling. No existing editor extensions or source repositories are changed by installation.
+The extension ID is unchanged; past model and endpoint settings remain usable for the local profile. The old XML autonomous harness, auto-approve controls, web-fetch/shell tools and embedded webview have been removed. The prior playground command now opens explicit coding help. Old harness settings are ignored; remove them if desired. Native Explorer, command palette and Source Control shortcuts are no longer overridden. Inline suggestions require independent configuration before enabling. No existing editor extensions or source repositories are changed by installation.
 
 ## Development
 

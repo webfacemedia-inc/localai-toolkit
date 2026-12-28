@@ -23,7 +23,7 @@
         {
           "id": "localai-sidebar",
           "title": "LocalAI Toolkit",
-          "icon": "$(hubot)"
+          "icon": "media/localai.svg"
         }
       ]
     },
@@ -82,7 +82,7 @@
       },
       {
         "command": "localai.selectProfile",
-        "title": "LocalAI: Select Mac or Spark"
+        "title": "LocalAI: Select Local or Network"
       },
       {
         "command": "localai.configureProfile",
@@ -154,13 +154,13 @@
         "localai.endpoint": {
           "type": "string",
           "default": "http://localhost:1234",
-          "description": "Private Mac OpenAI-compatible server URL (localhost or private IP).",
+          "description": "Private local OpenAI-compatible server URL (localhost or private IP).",
           "scope": "machine"
         },
         "localai.model": {
           "type": "string",
           "default": "",
-          "description": "Exact Mac model ID; empty uses server default where supported.",
+          "description": "Exact local model ID; empty uses server default where supported.",
           "scope": "machine"
         },
         "localai.temperature": {
@@ -204,23 +204,23 @@
         "localai.backend": {
           "type": "string",
           "enum": [
-            "mac",
-            "spark"
+            "local",
+            "network"
           ],
-          "default": "mac",
+          "default": "local",
           "description": "Endpoint for explicit coding help and commit drafts.",
           "scope": "machine"
         },
-        "localai.spark.endpoint": {
+        "localai.network.endpoint": {
           "type": "string",
           "default": "",
-          "description": "Private Spark OpenAI-compatible server URL. Never use a route with cloud fallback.",
+          "description": "Private Network OpenAI-compatible server URL. Never use a route with cloud fallback.",
           "scope": "machine"
         },
-        "localai.spark.model": {
+        "localai.network.model": {
           "type": "string",
           "default": "",
-          "description": "Explicit Spark model for manual requests.",
+          "description": "Explicit network model for manual requests.",
           "scope": "machine"
         },
         "localai.inline.enabled": {
@@ -232,7 +232,7 @@
         "localai.inline.endpoint": {
           "type": "string",
           "default": "",
-          "description": "Independent endpoint for inline completion; use a warm local Mac or private Spark model.",
+          "description": "Independent endpoint for inline completion; use a warm local or private network model.",
           "scope": "machine"
         },
         "localai.inline.model": {
@@ -274,7 +274,7 @@
           "scope": "machine",
           "description": "Optional absolute owner-only Unix file containing the bearer key for this endpoint. Prefer VS Code SecretStorage. Never commit a key file or its contents."
         },
-        "localai.spark.keyFile": {
+        "localai.network.keyFile": {
           "type": "string",
           "default": "",
           "scope": "machine",
@@ -292,7 +292,7 @@
           "scope": "machine",
           "description": "Exact endpoint origin authorized to use the optional key file. Required whenever a key file is used."
         },
-        "localai.spark.keyFileEndpoint": {
+        "localai.network.keyFileEndpoint": {
           "type": "string",
           "default": "",
           "scope": "machine",
@@ -304,14 +304,14 @@
           "scope": "machine",
           "description": "Exact endpoint origin authorized to use the optional key file. Required whenever a key file is used."
         },
-        "localai.spark.allowedModels": {
+        "localai.network.allowedModels": {
           "type": "array",
           "items": {
             "type": "string"
           },
           "default": [],
           "scope": "machine",
-          "description": "Optional exact model IDs permitted for Spark help/commit drafts. Set this when a shared gateway also lists cloud-fallback aliases."
+          "description": "Optional exact model IDs permitted for network help/commit drafts. Set this when a shared gateway also lists cloud-fallback aliases."
         }
       }
     }
