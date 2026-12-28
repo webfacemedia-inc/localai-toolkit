@@ -2,12 +2,12 @@
   "name": "localai-toolkit",
   "displayName": "LocalAI Toolkit",
   "description": "Developer-controlled private AI coding assistance, inline suggestions and Git commit drafts for VS Code.",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "publisher": "webfacemedia",
   "author": "Tommy @ Webface Media",
   "license": "MIT",
   "engines": {
-    "vscode": "^1.85.0"
+    "vscode": "^1.106.0"
   },
   "categories": [
     "Machine Learning",
@@ -19,19 +19,22 @@
   "main": "./dist/extension.js",
   "contributes": {
     "viewsContainers": {
-      "activitybar": [
+      "secondarySidebar": [
         {
-          "id": "localai-sidebar",
-          "title": "LocalAI Toolkit",
+          "id": "localai-companion",
+          "title": "LocalAI",
           "icon": "media/localai.svg"
         }
       ]
     },
     "views": {
-      "localai-sidebar": [
+      "localai-companion": [
         {
-          "id": "localai.sidebarView",
-          "name": "LocalAI Toolkit"
+          "id": "localai.companionView",
+          "name": "Coding Assistant",
+          "type": "webview",
+          "icon": "media/localai.svg",
+          "visibility": "visible"
         }
       ]
     },
@@ -69,7 +72,7 @@
       },
       {
         "command": "localai.openPlayground",
-        "title": "LocalAI: Ask Coding Assistant",
+        "title": "LocalAI: Open Coding Assistant",
         "icon": "$(comment-discussion)"
       },
       {
@@ -78,11 +81,12 @@
       },
       {
         "command": "localai.switchModel",
-        "title": "LocalAI: Switch Model"
+        "title": "LocalAI: Choose Coding Model",
+        "icon": "$(list-selection)"
       },
       {
         "command": "localai.selectProfile",
-        "title": "LocalAI: Select Local or Network"
+        "title": "LocalAI: Choose Coding Model"
       },
       {
         "command": "localai.configureProfile",
@@ -91,6 +95,15 @@
       {
         "command": "localai.toggleInline",
         "title": "LocalAI: Toggle Inline Suggestions"
+      },
+      {
+        "command": "localai.configurePrivateProfile",
+        "title": "LocalAI: Add or Edit Private Profile"
+      },
+      {
+        "command": "localai.openSettings",
+        "title": "LocalAI: Open Settings",
+        "icon": "$(gear)"
       }
     ],
     "keybindings": [
@@ -140,6 +153,18 @@
           "group": "navigation",
           "when": "scmProvider == git"
         }
+      ],
+      "view/title": [
+        {
+          "command": "localai.switchModel",
+          "when": "view == localai.companionView",
+          "group": "navigation@1"
+        },
+        {
+          "command": "localai.openSettings",
+          "when": "view == localai.companionView",
+          "group": "navigation@2"
+        }
       ]
     },
     "submenus": [
@@ -184,7 +209,7 @@
             "brief"
           ],
           "enumDescriptions": [
-            "feat(scope): description \u2014 Conventional Commits format",
+            "feat(scope): description — Conventional Commits format",
             "Detailed multi-line description of all changes",
             "One-line summary, no prefix"
           ],
@@ -203,12 +228,8 @@
         },
         "localai.backend": {
           "type": "string",
-          "enum": [
-            "local",
-            "network"
-          ],
           "default": "local",
-          "description": "Endpoint for explicit coding help and commit drafts.",
+          "description": "Manual coding/commit route: local, network or profile:<id>. Choose from the LocalAI sidebar.",
           "scope": "machine"
         },
         "localai.network.endpoint": {
@@ -312,6 +333,85 @@
           "default": [],
           "scope": "machine",
           "description": "Optional exact model IDs permitted for network help/commit drafts. Set this when a shared gateway also lists cloud-fallback aliases."
+        },
+        "localai.modelLabels": {
+          "type": "object",
+          "scope": "machine",
+          "default": {},
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Optional human-readable model names, keyed by exact existing model IDs. Labels never change the route."
+        },
+        "localai.privateProfiles": {
+          "type": "array",
+          "scope": "machine",
+          "default": [],
+          "description": "Additional explicit private endpoints for manual coding help. Each lists exact allowed model IDs. No profile is used for inline typing.",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "label",
+              "endpoint",
+              "models"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+              },
+              "label": {
+                "type": "string"
+              },
+              "endpoint": {
+                "type": "string"
+              },
+              "models": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "id"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "keyFile": {
+                "type": "string",
+                "description": "Optional owner-only Unix file (never secret contents)."
+              },
+              "keyFileEndpoint": {
+                "type": "string",
+                "description": "Exact URL to which the key file is bound."
+              },
+              "timeoutSeconds": {
+                "type": "integer",
+                "minimum": 30,
+                "maximum": 1800,
+                "default": 120
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "localai.privateSelectedModels": {
+          "type": "object",
+          "scope": "machine",
+          "default": {},
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Last manually selected model per additional private profile (managed by the picker)."
         }
       }
     }

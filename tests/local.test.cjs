@@ -58,3 +58,18 @@ test('real HTTP transport uses configured route, bounded tokens, bearer key, can
     await assert.rejects(promise);
   }finally{server.closeAllConnections();await new Promise(r=>server.close(r));}
 });
+
+test('generic display labels and private profiles never rewrite exact model route or allow public endpoints',()=>{
+ const {privateProfiles,buildChoices,modelLabel}=require('../dist/profiles');
+ const profiles=privateProfiles([
+  {id:'gpu-a',label:'Private GPU',endpoint:'http://127.0.0.1:9001/v1',models:[{id:'exact-id',label:'Friendly reasoning'},{id:'exact-id',label:'Duplicate'}],timeoutSeconds:4000},
+  {id:'public',label:'Public',endpoint:'https://example.com',models:[{id:'fake'}]},
+  {id:'gpu-a',label:'Duplicate',endpoint:'http://127.0.0.1:9002',models:[{id:'fake'}]},
+ ]);
+ assert.equal(profiles.length,1);assert.equal(profiles[0].models.length,1);assert.equal(profiles[0].endpoint,'http://127.0.0.1:9001');assert.equal(profiles[0].timeoutSeconds,1800);
+ const choices=buildChoices('local','not-allowed',['safe-network'],profiles,{'safe-network':'Friendly fast'});
+ assert.deepEqual(choices.map(c=>[c.model,c.label]),[['local','local'],['safe-network','Friendly fast'],['exact-id','Friendly reasoning']]);
+ assert.equal(modelLabel('toString',{}),'toString');
+ assert.deepEqual(JSON.parse(choices[2].value),['profile:gpu-a','exact-id']);
+ assert.equal(buildChoices('','',[],[],{},false).length,1);
+});
